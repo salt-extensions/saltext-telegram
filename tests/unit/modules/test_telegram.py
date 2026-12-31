@@ -72,6 +72,32 @@ def configure_loader_modules():
     return {telegram: module_globals}
 
 
+@pytest.mark.parametrize(
+    "config, kwargs, expected",
+    [
+        ({}, {}, None),
+        ({"telegram:thread_id": 42}, {}, 42),
+        ({"telegram.thread_id": "42"}, {}, "42"),
+        ({"telegram:thread_id": 42}, {"thread_id": 7}, 7),
+        ({"telegram:thread_id": 42}, {"chat_id": "other"}, None),
+        ({}, {"chat_id": "other", "thread_id": 7}, 7),
+    ],
+)
+def test_post_message_topic(config, kwargs, expected):
+    """Only send the selected chat's topic to the Telegram Bot API."""
+    settings = {"telegram:chat_id": "default", "telegram:token": "test-token", **config}
+    telegram.__salt__["config.get"].side_effect = settings.get
+    telegram.requests.post.return_value.json.return_value = {"ok": True}
+
+    assert telegram.post_message("Hello", **kwargs) is True
+    payload = {"chat_id": kwargs.get("chat_id", "default"), "text": "Hello"}
+    if expected is not None:
+        payload["message_thread_id"] = expected
+    telegram.requests.post.assert_called_once_with(
+        "https://api.telegram.org/bottest-token/sendMessage", data=payload, timeout=120
+    )
+
+
 def test_post_message():
     """
     Test the post_message function.

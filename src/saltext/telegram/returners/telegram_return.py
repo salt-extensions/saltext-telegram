@@ -6,6 +6,10 @@ To use the Telegram returner, append ``--return telegram`` to the Salt command.
 .. code-block:: bash
 
     salt '*' test.ping --return telegram
+
+To send returns to a forum topic, set ``telegram.thread_id`` alongside
+``telegram.chat_id`` and ``telegram.token`` in the minion configuration.
+Omit the topic ID to continue sending to the chat itself.
 """
 
 import logging
@@ -25,7 +29,7 @@ def _get_options(ret=None):
     :return:        Dictionary containing the data and options needed to send
                     a message to Telegram.
     """
-    attrs = {"chat_id": "chat_id", "token": "token"}
+    attrs = {"chat_id": "chat_id", "token": "token", "thread_id": "thread_id"}
 
     _options = salt.returners.get_returner_options(
         __virtualname__, ret, attrs, __salt__=__salt__, __opts__=__opts__
@@ -57,4 +61,7 @@ def returner(ret):
         ret.get("id"), ret.get("fun"), ret.get("fun_args"), ret.get("jid"), returns
     )
 
-    return __salt__["telegram.post_message"](message, chat_id=chat_id, token=token)
+    kwargs = {"chat_id": chat_id, "token": token}
+    if _options.get("thread_id"):
+        kwargs["thread_id"] = _options["thread_id"]
+    return __salt__["telegram.post_message"](message, **kwargs)
