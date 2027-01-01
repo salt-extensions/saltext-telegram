@@ -17,6 +17,24 @@ def configure_loader_modules():
     return {telegram: {}}
 
 
+@pytest.mark.parametrize("thread_id", [None, 42])
+def test_returner_topic(thread_id):
+    """Request the topic option and pass it through when configured."""
+    options = {"chat_id": "chat", "token": "test-token"}
+    if thread_id is not None:
+        options["thread_id"] = thread_id
+    send = MagicMock(return_value=True)
+    with (
+        patch("salt.returners.get_returner_options", return_value=options) as get_options,
+        patch.dict(telegram.__salt__, {"telegram.post_message": send}),
+    ):
+        assert telegram.returner({"return": True}) is True
+
+    assert get_options.call_args.args[2]["thread_id"] == "thread_id"
+    send.assert_called_once()
+    assert send.call_args.kwargs == options
+
+
 def test_returner():
     """
     Test to see if the Telegram returner sends a message

@@ -52,13 +52,16 @@ def _get_token():
     return token
 
 
-def post_message(message, chat_id=None, token=None):
+def post_message(message, chat_id=None, token=None, thread_id=None):
     """
     Send a message to a Telegram chat.
 
     :param message: The message to send to the Telegram chat.
     :param chat_id: (optional) The Telegram chat id.
     :param token:   (optional) The Telegram API token.
+    :param thread_id: (optional) The forum topic ID. When using the configured
+        chat, this defaults to ``telegram.thread_id``. When specifying a different
+        chat, pass its topic ID explicitly.
     :return:        Boolean if message was sent successfully.
 
     CLI Example:
@@ -66,10 +69,16 @@ def post_message(message, chat_id=None, token=None):
     .. code-block:: bash
 
         salt '*' telegram.post_message message="Hello Telegram!"
+        salt '*' telegram.post_message message="Hello topic!" thread_id=42
 
     """
     if not chat_id:
         chat_id = _get_chat_id()
+        # Topic IDs are local to a chat.
+        if thread_id is None:
+            thread_id = __salt__["config.get"]("telegram:thread_id") or __salt__["config.get"](
+                "telegram.thread_id"
+            )
 
     if not token:
         token = _get_token()
@@ -77,16 +86,17 @@ def post_message(message, chat_id=None, token=None):
     if not message:
         log.error("message is a required option.")
 
-    return _post_message(message=message, chat_id=chat_id, token=token)
+    return _post_message(message=message, chat_id=chat_id, token=token, thread_id=thread_id)
 
 
-def _post_message(message, chat_id, token):
+def _post_message(message, chat_id, token, thread_id=None):
     """
     Send a message to a Telegram chat.
 
     :param chat_id:     The chat id.
     :param message:     The message to send to the Telegram chat.
     :param token:       The Telegram API token.
+    :param thread_id:   The optional forum topic ID.
     :return:            Boolean if message was sent successfully.
     """
     url = f"https://api.telegram.org/bot{token}/sendMessage"
@@ -96,6 +106,8 @@ def _post_message(message, chat_id, token):
         parameters["chat_id"] = chat_id
     if message:
         parameters["text"] = message
+    if thread_id:
+        parameters["message_thread_id"] = thread_id
 
     try:
         response = requests.post(url, data=parameters, timeout=120)
